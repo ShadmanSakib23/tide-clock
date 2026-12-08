@@ -2,7 +2,7 @@
 const DEFAULT_PLACES = [
   { id: 'dhaka', name: 'Dhaka', region: 'Bangladesh', lat: 23.8103, lon: 90.4125, tz: 'Asia/Dhaka' }
 ];
-const PAGES = ['sky', 'weather', 'week', 'places', 'moon', 'aurora', 'year', 'prayer', 'about'];
+const PAGES = ['sky', 'weather', 'week', 'places', 'compare', 'moon', 'aurora', 'year', 'prayer', 'about'];
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t = (k, v) => I18N.t(k, v);

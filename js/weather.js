@@ -17,7 +17,7 @@ const Weather = {
     const q = new URLSearchParams({
       latitude: place.lat, longitude: place.lon, timezone: 'auto', forecast_days: 7, wind_speed_unit: 'kmh',
       current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,precipitation,uv_index,is_day',
-      hourly: 'temperature_2m,apparent_temperature,precipitation_probability,weather_code,cloud_cover,uv_index',
+      hourly: 'temperature_2m,apparent_temperature,precipitation_probability,weather_code,cloud_cover,uv_index,relative_humidity_2m',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,cloud_cover_mean'
     });
     const d = await this.get('https://api.open-meteo.com/v1/forecast?' + q);
@@ -53,7 +53,8 @@ const Weather = {
     const hourly = d.hourly.time.map((t, i) => ({
       time: toDate(t), temp: d.hourly.temperature_2m[i], feels: d.hourly.apparent_temperature[i],
       pop: d.hourly.precipitation_probability[i], code: d.hourly.weather_code[i],
-      cloud: d.hourly.cloud_cover[i], uv: d.hourly.uv_index[i]
+      cloud: d.hourly.cloud_cover[i], uv: d.hourly.uv_index[i],
+      hum: d.hourly.relative_humidity_2m ? d.hourly.relative_humidity_2m[i] : null
     }));
     const daily = d.daily.time.map((t, i) => ({
       date: toDate(t), code: d.daily.weather_code[i], max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i],
