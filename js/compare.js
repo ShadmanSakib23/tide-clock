@@ -307,19 +307,19 @@ Pages.compare = {
 
   // Head-to-head categories. hi/lo are the badges for the largest and smallest value.
   CATS: [
-    { k: 'max', ico: '🌡️', title: 'cat_temp', hi: '🔥', lo: '🥶', fmt: v => Weather.temp(v), sub: s => s.min != null ? `${t('low')} ${Weather.temp(s.min)}` : '', gap: v => n(Math.round(v)) + '°' },
-    { k: 'feels', ico: '🥵', title: 'feelsLike', hi: '🫠', lo: '🧊', fmt: v => Weather.temp(v), gap: v => n(Math.round(v)) + '°' },
-    { k: 'daylight', ico: '☀️', title: 'cat_daylight', hi: '😎', lo: '🌚', zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
-    { k: 'darkness', ico: '🌑', title: 'cat_dark', hi: '✨', lo: '💡', zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
+    { k: 'max', ico: '🌡️', title: 'cat_temp', hi: '🔥', lo: '🥶', mid: '😌', fmt: v => Weather.temp(v), sub: s => s.min != null ? `${t('low')} ${Weather.temp(s.min)}` : '', gap: v => n(Math.round(v)) + '°' },
+    { k: 'feels', ico: '🥵', title: 'feelsLike', hi: '🫠', lo: '🧊', mid: '🙂', fmt: v => Weather.temp(v), gap: v => n(Math.round(v)) + '°' },
+    { k: 'daylight', ico: '☀️', title: 'cat_daylight', hi: '😎', lo: '🌚', mid: '🌤️', dur: true, zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
+    { k: 'darkness', ico: '🌑', title: 'cat_dark', hi: '✨', lo: '💡', mid: '🌗', dur: true, zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
     { k: 'sun', ico: '🌅', title: 'cat_sun', times: true },
-    { k: 'pop', ico: '☔', title: 'rainChance', hi: '☔', lo: '🌂', zero: true, fmt: v => n(Math.round(v)) + '%', sub: s => s.rain ? `${n(s.rain.toFixed(1))} mm` : '', gap: v => n(Math.round(v)) + '%' },
-    { k: 'hum', ico: '💧', title: 'humidity', hi: '💦', lo: '🏜️', zero: true, fmt: v => n(Math.round(v)) + '%', gap: v => n(Math.round(v)) + '%' },
-    { k: 'wind', ico: '💨', title: 'wind', hi: '🌬️', lo: '🍃', zero: true, fmt: v => n(Math.round(v)) + ' km/h', gap: v => n(Math.round(v)) + ' km/h' },
-    { k: 'uv', ico: '🕶️', title: 'uv', hi: '🧴', lo: '☁️', zero: true, fmt: v => n(Math.round(v)), gap: v => n(Math.round(v)) },
-    { k: 'cloud', ico: '☁️', title: 'cloud', hi: '☁️', lo: '🌞', zero: true, fmt: v => n(Math.round(v)) + '%', gap: v => n(Math.round(v)) + '%' },
-    { k: 'aqi', ico: '😷', title: 'airQuality', hi: '😷', lo: '🍃', zero: true, fmt: v => n(Math.round(v)), sub: s => s.aqi != null ? Weather.aqiLevel(s.aqi).name : '', gap: v => n(Math.round(v)), color: v => Weather.aqiLevel(v).color },
-    { k: 'fast', ico: '🕌', title: 'cat_fast', hi: '⏳', lo: '🍽️', zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
-    { k: 'aurora', ico: '🌌', title: 'cat_aurora', hi: '🤩', lo: '🙈', zero: true, fmt: v => n(Math.round(v)) + '%', gap: v => n(Math.round(v)) + '%' }
+    { k: 'pop', ico: '☔', title: 'rainChance', hi: '☔', lo: '🌂', mid: '🌦️', zero: true, fmt: v => n(Math.round(v)) + '%', sub: s => s.rain ? `${n(s.rain.toFixed(1))} mm` : '', gap: v => n(Math.round(v)) + '%' },
+    { k: 'hum', ico: '💧', title: 'humidity', hi: '💦', lo: '🏜️', mid: '💧', zero: true, fmt: v => n(Math.round(v)) + '%', gap: v => n(Math.round(v)) + '%' },
+    { k: 'wind', ico: '💨', title: 'wind', hi: '🌬️', lo: '🍃', mid: '🎐', zero: true, fmt: v => n(Math.round(v)) + ' km/h', gap: v => n(Math.round(v)) + ' km/h' },
+    { k: 'uv', ico: '🕶️', title: 'uv', hi: '🧴', lo: '☁️', mid: '🧢', zero: true, fmt: v => n(Math.round(v)), gap: v => n(Math.round(v)) },
+    { k: 'cloud', ico: '☁️', title: 'cloud', hi: '☁️', lo: '🌞', mid: '⛅', zero: true, fmt: v => n(Math.round(v)) + '%', gap: v => n(Math.round(v)) + '%' },
+    { k: 'aqi', ico: '😷', title: 'airQuality', hi: '😷', lo: '🍃', mid: '😐', zero: true, fmt: v => n(Math.round(v)), sub: s => s.aqi != null ? Weather.aqiLevel(s.aqi).name : '', gap: v => n(Math.round(v)), color: v => Weather.aqiLevel(v).color },
+    { k: 'fast', ico: '🕌', title: 'cat_fast', hi: '⏳', lo: '🍽️', mid: '⌛', dur: true, zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
+    { k: 'aurora', ico: '🌌', title: 'cat_aurora', hi: '🤩', lo: '🙈', mid: '🤞', zero: true, fmt: v => n(Math.round(v)) + '%', gap: v => n(Math.round(v)) + '%' }
   ],
 
   value(s, k) {
@@ -339,10 +339,14 @@ Pages.compare = {
       if (c.k === 'aurora' && Math.max(...have) < 0.5) return '';
       const mx = Math.max(...have), mn = Math.min(...have);
       const lo = c.zero ? Math.min(0, mn) : mn - Math.max(1, (mx - mn) * 0.5), span = (mx - lo) || 1;
-      const tie = mx - mn < 1e-9;
+      // Badges and the gap use the values as displayed, so numbers that look equal rank equal.
+      const shown = (v) => v == null ? null : c.dur ? Math.round(v / 60000) : Math.round(v);
+      const rv = vals.map(shown), rh = rv.filter(v => v != null);
+      const rmx = Math.max(...rh), rmn = Math.min(...rh);
+      const tie = rmx === rmn;
       const rows = S.map((s, i) => {
-        const v = vals[i];
-        const badge = v == null || tie || S.length < 2 ? '' : v === mx ? c.hi : v === mn ? c.lo : '';
+        const v = vals[i], r = rv[i];
+        const badge = v == null || tie || S.length < 2 ? '' : r === rmx ? c.hi : r === rmn ? c.lo : c.mid;
         const sub = c.sub ? c.sub(s) : '';
         return `<div class="h2h-row" style="--c:${CMP_COLORS[i]}">
           <span class="h2h-name">${esc(cmpName(s.p))}</span>
@@ -351,7 +355,7 @@ Pages.compare = {
           <span class="h2h-badge">${badge}</span>
         </div>`;
       }).join('');
-      const gap = S.length > 1 && have.length > 1 ? (tie ? t('cmpTie') : `${t('cmpGap')} ${c.gap(mx - mn)}`) : '';
+      const gap = S.length > 1 && have.length > 1 ? (tie ? t('cmpTie') : `${t('cmpGap')} ${c.gap((rmx - rmn) * (c.dur ? 60000 : 1))}`) : '';
       return `<article class="card h2h" style="--d:${ci * 40}ms"><h3>${c.ico} ${t(c.title)}<span class="h2h-gap">${gap}</span></h3>${rows}</article>`;
     }).join('');
     el.innerHTML = cards;
