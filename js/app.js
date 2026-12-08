@@ -2,7 +2,7 @@
 const DEFAULT_PLACES = [
   { id: 'dhaka', name: 'Dhaka', region: 'Bangladesh', lat: 23.8103, lon: 90.4125, tz: 'Asia/Dhaka' }
 ];
-const PAGES = ['sky', 'weather', 'week', 'places', 'moon', 'year', 'prayer', 'about'];
+const PAGES = ['sky', 'weather', 'week', 'places', 'moon', 'aurora', 'year', 'prayer', 'about'];
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t = (k, v) => I18N.t(k, v);
@@ -16,7 +16,7 @@ const Store = {
 const App = {
   places: [], activeId: null, hijriAdj: -1, page: 'sky',
   data: {}, // placeId -> { fc, aq, err, loading }
-  sky: null, timers: [], offsetMin: 0,
+  sky: null, timers: [], leaving: [], offsetMin: 0,
 
   init() {
     I18N.init();
@@ -49,7 +49,9 @@ const App = {
   async load() {
     const pl = this.place;
     const d = this.data[pl.id] || (this.data[pl.id] = {});
-    if (d.loading || (d.at && Date.now() - d.at < Weather.TTL)) { this.render(); return; }
+    // Pages that don't show the active place's forecast keep running instead of being rebuilt.
+    const rerender = () => { if (!Pages[this.page].ownData) this.render(); };
+    if (d.loading || (d.at && Date.now() - d.at < Weather.TTL)) { rerender(); return; }
     d.loading = true;
     try {
       const [fc, aq] = await Promise.all([Weather.forecast(pl), Weather.air(pl).catch(() => null)]);
@@ -58,7 +60,7 @@ const App = {
       d.err = e;
     }
     d.loading = false;
-    if (pl.id === this.activeId) this.render();
+    if (pl.id === this.activeId) rerender();
   },
   get wx() { return this.data[this.place.id] || {}; },
 
@@ -78,7 +80,12 @@ const App = {
   },
   placeName(p) { return p.mine ? (I18N.lang === 'bn' ? 'আমার অবস্থান' : 'My location') : p.name; },
 
-  clearTimers() { this.timers.forEach(clearInterval); this.timers = []; if (this.sky) { this.sky.destroy(); this.sky = null; } },
+  clearTimers() {
+    this.timers.forEach(clearInterval); this.timers = [];
+    if (this.sky) { this.sky.destroy(); this.sky = null; }
+    this.leaving.splice(0).forEach(fn => fn());
+  },
+  onLeave(fn) { this.leaving.push(fn); },
   every(ms, fn) { fn(); this.timers.push(setInterval(fn, ms)); },
 
   render() {
@@ -595,6 +602,264 @@ Pages.prayer = {
       document.getElementById('pn-count').textContent = `${t('in')} ${Astro.fmtCountdown(tm - now)}`;
       document.querySelectorAll('#plist-today li').forEach(li => li.classList.toggle('next', li.dataset.k === k));
     });
+  }
+};
+
+Pages.aurora = {
+  ownData: true,
+  view: null, sel: null, hemi: null, gen: 0,
+  html() {
+    return `<h1 class="page-title">${t('nav_aurora')} <span class="muted">· ${t('aurSub')}</span></h1>
+    <section class="hero aur-hero" aria-label="${esc(t('nav_aurora'))}">
+      <canvas id="globe" role="img" aria-label="${esc(t('aurLegend'))}"></canvas>
+      <div class="aur-top">
+        <div class="aur-kp" id="aur-kp"><span class="muted small">Kp</span> <span class="shimmer">…</span></div>
+        <div class="seg" role="group">
+          <button class="chip" data-h="north">${t('north')}</button>
+          <button class="chip" data-h="south">${t('south')}</button>
+        </div>
+      </div>
+      <div class="aur-bottom">
+        <div class="aur-legend"><span>${t('aurLegend')}</span><i></i><span>${n(0)}–${n(50)}%+</span></div>
+        <div class="scrub-hint" id="aur-time">${t('aurDrag')}</div>
+      </div>
+    </section>
+    <section class="card aur-detail" id="aur-detail"><p class="muted shimmer">${t('loading')}</p></section>
+    <section class="grid two">
+      <article class="card" id="aur-kpcard"><h3>${t('kpNow')}</h3><p class="muted shimmer">${t('loading')}</p></article>
+      <article class="card" id="aur-fc"><h3>${t('kpForecast')}</h3><p class="muted shimmer">${t('loading')}</p></article>
+    </section>
+    <section class="card">
+      <h3>✨ ${t('bestNow')}</h3>
+      <ol class="spots" id="aur-list"></ol>
+      <p class="muted small">${t('scoreHelp')}</p>
+    </section>
+    <section class="card" id="aur-home"></section>
+    <p class="muted small aur-credits">${esc(t('aurCredits'))}</p>`;
+  },
+
+  mount() {
+    const gen = ++this.gen, alive = () => gen === this.gen;
+    const pl = App.place;
+    if (!this.hemi) this.hemi = pl.lat < -20 ? 'south' : 'north';
+    // Start facing the night side, where the aurora shows best.
+    const sv = Aurora.sunVector(new Date());
+    const night = Math.atan2(sv[1], sv[0]) * 180 / Math.PI + 180;
+    const v = this.view || { lat0: this.hemi === 'south' ? -60 : 62, lon0: night };
+    const globe = this.globe = new AuroraGlobe(document.getElementById('globe'), Object.assign({ onPick: (id) => this.pick(id, false) }, v));
+    App.onLeave(() => { this.view = globe.view(); globe.destroy(); this.gen++; });
+    globe.setHome({ id: 'home', home: true, lat: pl.lat, lon: pl.lon, label: '📍 ' + App.placeName(pl) });
+    if (this.sel) globe.select(this.sel);
+
+    this.spots = Aurora.SPOTS.map(s => Object.assign({}, s, { label: Aurora.spotName(s), score: 0 }));
+    this.grid = null; this.wx = null; this.kpSeries = null;
+    this.hemiButtons();
+
+    document.querySelector('.aur-hero .seg').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-h]'); if (!b) return;
+      this.hemi = b.dataset.h; this.hemiButtons();
+      globe.focus(this.hemi === 'south' ? -60 : 62, globe.lon0, { tilt: this.hemi === 'south' ? -60 : 62 });
+    });
+    document.getElementById('aur-list').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-id]'); if (!b) return;
+      this.pick(b.dataset.id, true);
+    });
+
+    Aurora.ovation().then(d => {
+      if (!alive()) return;
+      this.grid = d.grid; this.ovation = d; globe.setGrid(d.grid); this.update();
+    }).catch(() => {
+      if (!alive()) return;
+      document.getElementById('aur-time').textContent = t('aurOffline');
+      this.update();
+    });
+    Aurora.kp().then(series => {
+      if (!alive()) return;
+      this.kpSeries = series; this.kpCards();
+    }).catch(() => {
+      if (!alive()) return;
+      ['aur-kpcard', 'aur-fc'].forEach(id => { document.getElementById(id).querySelector('p').outerHTML = `<p class="muted">${t('aurOffline')}</p>`; });
+      document.getElementById('aur-kp').innerHTML = '<span class="muted small">Kp</span> —';
+    });
+    Aurora.clouds(Aurora.SPOTS).then(wx => { if (alive()) { this.wx = wx; this.update(); } }).catch(() => {});
+    App.every(60000, () => this.update());
+  },
+
+  hemiButtons() {
+    document.querySelectorAll('.aur-hero .seg button').forEach(b => {
+      const on = b.dataset.h === this.hemi;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+  },
+
+  pick(id, fromList) {
+    const s = this.spots.find(x => x.id === id);
+    if (!s) return;
+    this.sel = id;
+    this.globe.select(id);
+    this.globe.focus(s.lat, s.lon, { hold: true });
+    this.userSel = true;
+    const h = s.lat >= 0 ? 'north' : 'south';
+    if (h !== this.hemi) { this.hemi = h; this.hemiButtons(); }
+    this.detail(); this.list();
+    if (fromList) document.querySelector('.aur-hero').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+
+  // Recompute scores (darkness and moon change through the night) and redraw the lists.
+  update() {
+    const now = new Date();
+    this.spots.forEach((s, i) => {
+      const w = this.wx && this.wx[i];
+      const r = Aurora.score(this.grid, s, w ? w.cloud : null, now);
+      Object.assign(s, r, { wxCode: w ? w.code : null, temp: w ? w.temp : null, color: Aurora.scoreLevel(r.score).color });
+    });
+    this.ranked = this.spots.slice().sort((a, b) => b.score - a.score || b.chance - a.chance);
+    // Follow the best spot until the user picks one.
+    if (!this.userSel && (this.grid || !this.sel)) this.sel = this.ranked[0].id;
+    this.globe.select(this.sel);
+    this.globe.setSpots(this.spots);
+    if (this.ovation) {
+      document.getElementById('aur-time').textContent = `${t('aurUpdated', { t: Astro.fmtTime(this.ovation.forecast, App.place.tz) })} · ${t('aurDrag')}`;
+    }
+    this.detail(); this.list(); this.home();
+  },
+
+  skyLabel(s) {
+    return s.sunAlt < -12 ? t('skyDark') : s.sunAlt < -4 ? t('skyTwilight') : t('skyDay');
+  },
+  moonLabel(s) {
+    const now = new Date();
+    const up = SunCalc.getMoonPosition(now, s.lat, s.lon).altitude > 0;
+    return up ? t('moonUp', { v: n(Math.round(SunCalc.getMoonIllumination(now).fraction * 100)) + '%' }) : t('moonDown');
+  },
+
+  detail() {
+    const el = document.getElementById('aur-detail');
+    const s = this.spots.find(x => x.id === this.sel);
+    if (!el || !s) return;
+    const lv = Aurora.scoreLevel(s.score);
+    const kpN = Aurora.kpNeeded(s.lat, s.lon);
+    const pct = (v) => v == null ? '—' : n(Math.round(v)) + '%';
+    el.innerHTML = `
+      <div class="ad-head">
+        <div>
+          <div class="big">${esc(Aurora.spotName(s))}</div>
+          <div class="muted">${esc(Aurora.spotRegion(s))} · ${esc(Astro.fmtTime(new Date(), s.tz))} ${s.wxCode != null ? Weather.icon(s.wxCode, s.sunAlt > 0) + ' ' + Weather.temp(s.temp) : ''}</div>
+        </div>
+        <div class="ad-score" style="--c:${lv.color}">
+          <span class="huge">${this.grid ? n(s.score) : '…'}</span>
+          <span><b>${esc(lv.name)}</b><small class="muted">${t('aurScore')}</small></span>
+        </div>
+      </div>
+      <dl class="stats">
+        <div><dt>${t('aurNearby')}</dt><dd>${this.grid ? pct(s.chance) : '…'}</dd></div>
+        <div><dt>${t('skyState')}</dt><dd>${this.skyLabel(s)}</dd></div>
+        <div><dt>${t('cloud')}</dt><dd>${pct(s.cloud)}</dd></div>
+        <div><dt>${t('moonPhase')}</dt><dd>${esc(this.moonLabel(s))}</dd></div>
+        <div><dt>${t('kpNeeded')}</dt><dd>${n(kpN < 0.5 ? 0 : kpN.toFixed(0))}</dd></div>
+      </dl>`;
+  },
+
+  list() {
+    const el = document.getElementById('aur-list');
+    if (!el || !this.ranked) return;
+    el.innerHTML = this.ranked.map((s, i) => {
+      const lv = Aurora.scoreLevel(s.score);
+      return `<li><button data-id="${s.id}" class="${s.id === this.sel ? 'on' : ''}">
+        <span class="rk">${n(i + 1)}</span>
+        <span class="sn"><b>${esc(Aurora.spotName(s))}</b><small class="muted">${esc(Aurora.spotRegion(s))} · ${esc(Astro.fmtTime(new Date(), s.tz))}</small></span>
+        <span class="sm muted small">${s.cloud != null ? '☁️ ' + n(Math.round(s.cloud)) + '%' : ''} ${s.dark >= 1 ? '🌌' : s.dark > 0 ? '🌆' : '☀️'}</span>
+        <span class="sb"><i style="width:${Math.max(3, s.score)}%;background:${lv.color}"></i></span>
+        <b class="sc" style="color:${lv.color}">${n(s.score)}</b>
+      </button></li>`;
+    }).join('');
+  },
+
+  home() {
+    const el = document.getElementById('aur-home');
+    if (!el) return;
+    const pl = App.place;
+    const mlat = Aurora.magLat(pl.lat, pl.lon), need = Aurora.kpNeeded(pl.lat, pl.lon);
+    const cur = this.kpSeries ? Aurora.kpNow(this.kpSeries) : null;
+    let msg;
+    if (need < 1) msg = t('homeOverhead');
+    else if (need > 9) msg = t('homeNever');
+    else if (cur && cur.kp >= need) msg = t(pl.lat >= 0 ? 'homeKpNow' : 'homeKpNowS');
+    else msg = t('homeKp', { k: n(Math.ceil(need)) });
+    el.innerHTML = `<h3>📍 ${t('fromHere', { p: esc(App.placeName(pl)) })}</h3>
+      <p class="big sm">${esc(msg)}</p>
+      <dl class="kv">
+        <div><dt>${t('magLat')}</dt><dd>${n(Math.abs(mlat).toFixed(1))}° ${mlat >= 0 ? 'N' : 'S'}</dd></div>
+        <div><dt>${t('kpNeeded')}</dt><dd>${need > 9 ? '9+' : n(Math.ceil(need))}</dd></div>
+        ${this.grid ? `<div><dt>${t('aurNearby')}</dt><dd>${n(Math.round(Aurora.nearby(this.grid, pl.lat, pl.lon)))}%</dd></div>` : ''}
+      </dl>`;
+  },
+
+  kpCards() {
+    const series = this.kpSeries, now = new Date();
+    const cur = Aurora.kpNow(series, now);
+    if (!cur) return;
+    const lv = Aurora.kpLevel(cur.kp);
+    this.globe.setKp(cur.kp);
+    document.getElementById('aur-kp').innerHTML = `<span class="muted small">Kp</span>
+      <b style="color:${lv.color}">${n(cur.kp.toFixed(1))}</b>
+      <span class="small">${esc(lv.name)}${lv.g ? ' · ' + lv.g : ''}</span>`;
+
+    // Semicircle gauge, 0–9.
+    const cx = 110, cy = 100, r = 82;
+    const pt = (k, rr) => { const a = Math.PI * (1 - k / 9); return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)]; };
+    let arcs = '';
+    for (let i = 0; i < 9; i++) {
+      const [x0, y0] = pt(i + 0.06, r), [x1, y1] = pt(i + 0.94, r);
+      arcs += `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${Aurora.kpLevel(i + 0.5).color}" opacity="${i + 0.5 <= cur.kp + 0.5 ? 1 : 0.25}"/>`;
+    }
+    const [nx, ny] = pt(cur.kp, r - 22);
+    const fut = series.filter(x => x.time > now && x.kind === 'predicted');
+    const peak = fut.reduce((m, x) => (!m || x.kp > m.kp ? x : m), null);
+    document.getElementById('aur-kpcard').innerHTML = `<h3>${t('kpNow')}</h3>
+      <div class="gauge-row">
+        <svg class="gauge" viewBox="0 0 220 120" aria-hidden="true">
+          <g fill="none" stroke-width="14" stroke-linecap="round">${arcs}</g>
+          <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="${cx}" cy="${cy}" r="6" fill="#fff"/>
+          <text x="${cx - r}" y="${cy + 18}" text-anchor="middle">${n(0)}</text>
+          <text x="${cx + r}" y="${cy + 18}" text-anchor="middle">${n(9)}</text>
+        </svg>
+        <div>
+          <div class="huge" style="color:${lv.color}">${n(cur.kp.toFixed(1))}</div>
+          <div><b>${esc(lv.name)}</b>${lv.g ? ` <span class="chip on">${lv.g}</span>` : ''}</div>
+        </div>
+      </div>
+      <p class="muted small">${t('kpExplain')}</p>
+      ${peak ? `<p class="small">${t('kpPeak', { v: n(peak.kp.toFixed(1)), d: esc(Astro.fmtDate(peak.time, App.place.tz, { weekday: 'short', hour: 'numeric', minute: '2-digit' })) })}</p>` : ''}`;
+
+    // Bars: last 24 h observed + forecast.
+    const from = now.getTime() - 24 * 3600000;
+    const bars = series.filter(x => x.time.getTime() >= from);
+    const W = 640, H = 170, L = 26, B = 26, T = 10;
+    const bw = (W - L) / Math.max(1, bars.length);
+    const y = (k) => T + (1 - k / 9) * (H - T - B);
+    let lastDay = null, body = '';
+    bars.forEach((x, i) => {
+      const c = Aurora.kpLevel(x.kp).color;
+      const bx = L + i * bw;
+      body += `<rect x="${(bx + 1).toFixed(1)}" y="${y(Math.max(0.15, x.kp)).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${(H - B - y(Math.max(0.15, x.kp))).toFixed(1)}" rx="2" fill="${c}" opacity="${x.kind === 'predicted' ? 0.95 : 0.45}"><title>${esc(Astro.fmtDate(x.time, App.place.tz, { weekday: 'short', hour: 'numeric' }))} · Kp ${x.kp}</title></rect>`;
+      const day = Astro.fmtDate(x.time, App.place.tz, { weekday: 'short' });
+      if (day !== lastDay) {
+        body += `<line x1="${bx.toFixed(1)}" x2="${bx.toFixed(1)}" y1="${T}" y2="${H - B + 4}" class="dv"/><text x="${(bx + 4).toFixed(1)}" y="${H - 8}">${esc(day)}</text>`;
+        lastDay = day;
+      }
+    });
+    const nowX = bars.length ? L + Math.min(bars.length, (now - bars[0].time) / 10800000) * bw : L;
+    document.getElementById('aur-fc').innerHTML = `<h3>${t('kpForecast')}</h3>
+      <svg class="kpbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('kpForecast'))}">
+        ${[0, 3, 5, 7, 9].map(k => `<line x1="${L}" x2="${W}" y1="${y(k)}" y2="${y(k)}" class="${k === 5 ? 'storm' : 'gl'}"/><text x="2" y="${y(k) + 4}" class="ax">${n(k)}</text>`).join('')}
+        ${body}
+        <line x1="${nowX.toFixed(1)}" x2="${nowX.toFixed(1)}" y1="${T - 4}" y2="${H - B}" class="nowl"/>
+        <text x="${(nowX + 4).toFixed(1)}" y="${T + 6}" class="nowt">${t('now')}</text>
+      </svg>
+      <div class="kp-key small muted"><span><i class="o"></i>${t('kpObserved')}</span><span><i></i>${t('kpPredicted')}</span><span><i class="g"></i>G1+ (Kp ${n(5)})</span></div>`;
+    this.home();
   }
 };
 
