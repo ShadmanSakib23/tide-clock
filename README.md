@@ -18,6 +18,8 @@ A live sky for wherever you are, plus weather, air quality, moon phases and pray
 | **Year** | Day length through the year, with the longest and shortest days, equinoxes and today marked. |
 | **Prayer** | Next prayer countdown, today's times, sehri and iftar, and a 7-day timetable. Uses the Karachi method with Hanafi Asr. |
 
+![Weather page](docs/weather.png)
+
 Dates are shown in Gregorian, Bangla (revised Bangladesh calendar) and Hijri, with an adjustable Hijri offset.
 
 ## Tech
