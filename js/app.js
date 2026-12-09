@@ -186,12 +186,7 @@ Pages.sky = {
       const real = new Date();
       const tm = new Date(real.getTime() + App.offsetMin * 60000);
       const fc = App.wx.fc;
-      let w = fc ? { cloud: fc.current.cloud, code: fc.current.code } : { cloud: 0, code: 0 };
-      if (fc && App.offsetMin) {
-        const h = fc.hourly.reduce((a, b) => Math.abs(b.time - tm) < Math.abs(a.time - tm) ? b : a);
-        w = { cloud: h.cloud, code: h.code };
-      }
-      App.sky.set(pl, tm, w);
+      App.sky.set(pl, tm, Weather.skyState(fc, App.wx.aq, App.offsetMin ? tm : null));
       document.getElementById('clock').innerHTML = `${esc(Astro.fmtTime(tm, pl.tz))}${App.offsetMin ? `<small>${App.offsetMin > 0 ? '+' : ''}${Astro.fmtDuration(App.offsetMin * 60000)}</small>` : ''}`;
       document.getElementById('dates').innerHTML = App.dates(tm, pl);
       nowBtn.classList.toggle('hide', !App.offsetMin);

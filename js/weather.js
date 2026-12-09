@@ -17,7 +17,7 @@ const Weather = {
     const q = new URLSearchParams({
       latitude: place.lat, longitude: place.lon, timezone: 'auto', forecast_days: 7, wind_speed_unit: 'kmh',
       current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,precipitation,uv_index,is_day',
-      hourly: 'temperature_2m,apparent_temperature,precipitation_probability,weather_code,cloud_cover,uv_index,relative_humidity_2m',
+      hourly: 'temperature_2m,apparent_temperature,precipitation_probability,weather_code,cloud_cover,uv_index,relative_humidity_2m,wind_speed_10m,wind_direction_10m',
       daily: 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,cloud_cover_mean'
     });
     const d = await this.get('https://api.open-meteo.com/v1/forecast?' + q);
@@ -54,7 +54,9 @@ const Weather = {
       time: toDate(t), temp: d.hourly.temperature_2m[i], feels: d.hourly.apparent_temperature[i],
       pop: d.hourly.precipitation_probability[i], code: d.hourly.weather_code[i],
       cloud: d.hourly.cloud_cover[i], uv: d.hourly.uv_index[i],
-      hum: d.hourly.relative_humidity_2m ? d.hourly.relative_humidity_2m[i] : null
+      hum: d.hourly.relative_humidity_2m ? d.hourly.relative_humidity_2m[i] : null,
+      wind: d.hourly.wind_speed_10m ? d.hourly.wind_speed_10m[i] : null,
+      windDir: d.hourly.wind_direction_10m ? d.hourly.wind_direction_10m[i] : null
     }));
     const daily = d.daily.time.map((t, i) => ({
       date: toDate(t), code: d.daily.weather_code[i], max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i],
@@ -71,6 +73,21 @@ const Weather = {
       },
       hourly, daily
     };
+  },
+
+  // Everything the animated sky reacts to, for now or (with `at`) the nearest forecast hour.
+  skyState(fc, aq, at) {
+    if (!fc) return null;
+    const c = fc.current;
+    let s = { cloud: c.cloud, code: c.code, temp: c.temp, hum: c.humidity, wind: c.wind, windDir: c.windDir, uv: c.uv };
+    if (at && Math.abs(at - Date.now()) > 30 * 60000) {
+      const h = fc.hourly.reduce((a, b) => Math.abs(b.time - at) < Math.abs(a.time - at) ? b : a);
+      if (Math.abs(h.time - at) < 2 * 3600000) {
+        s = { cloud: h.cloud, code: h.code, temp: h.temp, hum: h.hum, wind: h.wind, windDir: h.windDir, uv: h.uv };
+      }
+    }
+    s.aqi = aq && aq.current ? aq.current.us_aqi : null;
+    return s;
   },
 
   // Hours from now onward.

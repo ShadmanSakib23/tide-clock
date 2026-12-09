@@ -200,12 +200,6 @@ Pages.compare = {
   // The shared instant shown in all skies.
   instant() { return new Date(Date.now() + this.day * 86400000 + this.offsetMin * 60000); },
 
-  nearestHour(fc, tm) {
-    if (!fc) return null;
-    const h = fc.hourly.reduce((a, b) => Math.abs(b.time - tm) < Math.abs(a.time - tm) ? b : a);
-    return Math.abs(h.time - tm) < 2 * 3600000 ? h : null;
-  },
-
   tick() {
     if (!this.alive()) return;
     const tm = this.instant(), live = !this.day && !this.offsetMin;
@@ -213,9 +207,8 @@ Pages.compare = {
     const base = Astro.offsetMin(this.cities[0].tz, tm);
     this.cities.forEach((p, i) => {
       const fc = this.data[p.id] && this.data[p.id].fc;
-      const h = live || !fc ? null : this.nearestHour(fc, tm);
-      const w = fc ? (h ? { cloud: h.cloud, code: h.code, temp: h.temp } : { cloud: fc.current.cloud, code: fc.current.code, temp: fc.current.temp }) : null;
-      if (this.skies[i]) this.skies[i].set(p, tm, w ? { cloud: w.cloud, code: w.code } : { cloud: 0, code: 0 });
+      const w = Weather.skyState(fc, this.data[p.id] && this.data[p.id].aq, live ? null : tm);
+      if (this.skies[i]) this.skies[i].set(p, tm, w);
       const card = cards[i]; if (!card) return;
       const diff = (Astro.offsetMin(p.tz, tm) - base) / 60;
       card.querySelector('.cs-tz').textContent = i === 0 ? '' : !diff ? '±0h' : `${diff > 0 ? '+' : '−'}${n(Math.abs(diff))}h`;
