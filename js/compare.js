@@ -339,7 +339,7 @@ Pages.compare = {
       const tie = rmx === rmn;
       const rows = S.map((s, i) => {
         const v = vals[i], r = rv[i];
-        const badge = v == null || (tie && c.k !== 'temp') || S.length < 2 ? '' : c.k === 'temp' ? (v < 15 ? c.lo : v < 28 ? c.mid : c.hi) : r === rmx ? c.hi : r === rmn ? c.lo : c.mid;
+        const badge = v == null || (tie && c.k !== 'temp') || S.length < 2 ? '' : c.k === 'temp' ? (v <= 15 ? '🥶' : v <= 20 ? '❄️' : v < 28 ? c.mid : c.hi) : r === rmx ? c.hi : r === rmn ? c.lo : c.mid;
         const sub = c.sub ? c.sub(s) : '';
         return `<div class="h2h-row" style="--c:${CMP_COLORS[i]}">
           <span class="h2h-name">${esc(cmpName(s.p))}</span>
