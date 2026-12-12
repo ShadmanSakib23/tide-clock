@@ -245,7 +245,7 @@ Pages.compare = {
       const hrs = fc.hourly.filter(h => h.time.getTime() >= sun.start && h.time.getTime() < sun.end);
       const hums = hrs.map(h => h.hum).filter(v => v != null);
       Object.assign(out, {
-        hours: hrs, max: dd.max, min: dd.min, feels: dd.feelsMax, pop: dd.pop, rain: dd.rain,
+        hours: hrs, max: dd.max, min: dd.min, temp: fc.current.temp, feels: dd.feelsMax, pop: dd.pop, rain: dd.rain,
         wind: dd.wind, uv: dd.uv, cloud: dd.cloud, code: dd.code,
         hum: hums.length ? hums.reduce((a, b) => a + b, 0) / hums.length : null
       });
@@ -300,7 +300,7 @@ Pages.compare = {
 
   // Head-to-head categories. hi/lo are the badges for the largest and smallest value.
   CATS: [
-    { k: 'max', ico: '🌡️', title: 'cat_temp', hi: '🔥', lo: '🥶', mid: '😌', fmt: v => Weather.temp(v), sub: s => s.min != null ? `${t('low')} ${Weather.temp(s.min)}` : '', gap: v => n(Math.round(v)) + '°' },
+    { k: 'temp', ico: '🌡️', title: 'cat_temp', hi: '🔥', lo: '🥶', mid: '😌', fmt: v => Weather.temp(v), gap: v => n(Math.round(v)) + '°' },
     { k: 'feels', ico: '🥵', title: 'feelsLike', hi: '🫠', lo: '🧊', mid: '🙂', fmt: v => Weather.temp(v), gap: v => n(Math.round(v)) + '°' },
     { k: 'daylight', ico: '☀️', title: 'cat_daylight', hi: '😎', lo: '🌚', mid: '🌤️', dur: true, zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
     { k: 'darkness', ico: '🌑', title: 'cat_dark', hi: '✨', lo: '💡', mid: '🌗', dur: true, zero: true, fmt: v => Astro.fmtDuration(v), gap: v => Astro.fmtDuration(v) },
